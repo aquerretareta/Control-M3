@@ -1,0 +1,1811 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#FFC107" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="M3" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="48x48" href="icons/favicon-48.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <title>Control Máquina M3 · Pope — Panel HMI</title>
+  <link rel="stylesheet" href="tailwind.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* Evita desplazamiento horizontal y optimiza la respuesta táctil en consola HMI */
+    html, body {
+      max-width: 100vw;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .hmi-numeric {
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 select-none">
+
+  <!-- Contenedor principal centrado y adaptado a móvil sin desplazamiento horizontal -->
+  <div class="w-full max-w-xl mx-auto min-h-screen flex flex-col pb-8">
+
+    <!-- Cabecera fija superior HMI con título, alternancia de tema y 3 pestañas principales -->
+    <header class="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b-2 border-slate-300 dark:border-slate-800 px-3 pt-3 pb-2.5 shadow-sm">
+      <div class="flex items-center justify-between gap-2 mb-2.5">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 font-mono font-black text-xs flex items-center justify-center shadow shrink-0 leading-none">
+            M3·P
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-lg font-black tracking-tight text-slate-900 dark:text-white leading-none truncate">
+              CONTROL MÁQUINA M3 · POPE
+            </h1>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-1 truncate">
+              Gramaje (±5%) · Regleta Pope (Máx. 99.0 cm)
+            </p>
+          </div>
+        </div>
+
+        <!-- Botón de alternancia de tema ('Modo Claro' / 'Modo Oscuro') -->
+        <button
+          id="themeToggleBtn"
+          type="button"
+          class="min-h-[44px] px-3 py-2 rounded-xl border-2 border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-900 dark:text-amber-300 font-extrabold text-xs uppercase tracking-wider flex items-center gap-1.5 shrink-0 active:scale-95 transition"
+          aria-label="Alternar Modo Claro y Modo Oscuro"
+        >
+          <span id="themeIcon" aria-hidden="true">☀️</span>
+          <span id="themeLabel">Modo Claro</span>
+        </button>
+      </div>
+
+      <!-- Barra de 3 pestañas principales táctiles -->
+      <nav id="mainTabsBar" class="grid grid-cols-3 gap-1.5" role="tablist" aria-label="Pestañas principales">
+        <button
+          id="tabBtnCambio"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          data-main-tab="panel-cambio"
+          class="main-tab-btn min-h-[48px] px-1.5 py-2.5 rounded-xl text-xs sm:text-sm font-black tracking-tight flex items-center justify-center text-center transition active:scale-[0.98]"
+        >
+          Cambio M3
+        </button>
+        <button
+          id="tabBtnTolerancias"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          data-main-tab="panel-tolerancias"
+          class="main-tab-btn min-h-[48px] px-1.5 py-2.5 rounded-xl text-xs sm:text-sm font-black tracking-tight flex items-center justify-center text-center transition active:scale-[0.98]"
+        >
+          Tolerancias (±5%)
+        </button>
+        <button
+          id="tabBtnPope"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          data-main-tab="panel-pope"
+          class="main-tab-btn min-h-[48px] px-1.5 py-2.5 rounded-xl text-xs sm:text-sm font-black tracking-tight flex items-center justify-center text-center transition active:scale-[0.98]"
+        >
+          Medidas Pope
+        </button>
+      </nav>
+    </header>
+
+    <!-- Notificación flotante no bloqueante tipo Toast -->
+    <div
+      id="toastBanner"
+      class="fixed top-28 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 -translate-y-2 transition-all duration-200 max-w-[90vw]"
+      role="status"
+      aria-live="polite"
+    >
+      <div class="bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 px-4 py-2.5 rounded-2xl shadow-xl border border-slate-700 dark:border-amber-300 flex items-center gap-2 text-xs sm:text-sm font-extrabold">
+        <span id="toastIcon">✓</span>
+        <span id="toastText">Listo</span>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- 1. PESTAÑA 1 — CAMBIO M3                                              -->
+    <!-- ===================================================================== -->
+    <main id="panel-cambio" class="main-tab-panel px-3 pt-4 space-y-4">
+
+      <!-- Condiciones Iniciales -->
+      <section class="bg-white dark:bg-slate-900 rounded-2xl border-2 border-slate-300 dark:border-slate-800 p-4 shadow-sm space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2.5">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-lg bg-amber-500 text-slate-950 font-mono font-black text-sm flex items-center justify-center">1</span>
+            <h2 class="text-sm sm:text-base font-black uppercase tracking-wide text-slate-900 dark:text-white">
+              Condiciones Iniciales
+            </h2>
+          </div>
+          <span class="text-[11px] font-bold uppercase px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
+            Entrada
+          </span>
+        </div>
+
+        <!-- Gramaje Inicial (g/m²) con cápsulas MÍN (-5%) y MÁX (+5%) -->
+        <div>
+          <div class="flex items-baseline justify-between gap-2 mb-1.5">
+            <label for="giInput" class="text-xs sm:text-sm font-extrabold uppercase tracking-wide text-slate-700 dark:text-slate-200">
+              Gramaje Inicial
+            </label>
+            <span class="text-xs font-mono font-bold text-slate-500 dark:text-slate-400">g/m²</span>
+          </div>
+          <input
+            id="giInput"
+            type="text"
+            inputmode="decimal"
+            value="0"
+            placeholder="0"
+            class="hmi-numeric w-full h-14 px-4 rounded-xl font-mono font-extrabold text-2xl bg-amber-50 dark:bg-amber-950/35 border-2 border-amber-400 dark:border-amber-500/80 text-slate-950 dark:text-amber-100 focus:outline-none focus:ring-4 focus:ring-amber-500/25 transition"
+          />
+          <div class="grid grid-cols-2 gap-2 mt-2">
+            <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/70">
+              <span class="text-[11px] font-extrabold uppercase text-sky-700 dark:text-sky-300">MÍN (-5%)</span>
+              <span id="giMinBadge" class="hmi-numeric font-mono font-extrabold text-sm text-sky-900 dark:text-sky-200">-</span>
+            </div>
+            <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70">
+              <span class="text-[11px] font-extrabold uppercase text-rose-700 dark:text-rose-300">MÁX (+5%)</span>
+              <span id="giMaxBadge" class="hmi-numeric font-mono font-extrabold text-sm text-rose-900 dark:text-rose-200">-</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Velocidad Inicial (m/min) y Caudal Inicial (m³/h) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <div class="flex items-baseline justify-between gap-1 mb-1.5">
+              <label for="viInput" class="text-xs font-extrabold uppercase tracking-wide text-slate-700 dark:text-slate-200">
+                Velocidad Inicial
+              </label>
+              <span class="text-[11px] font-mono font-bold text-slate-500 dark:text-slate-400">m/min</span>
+            </div>
+            <input
+              id="viInput"
+              type="text"
+              inputmode="decimal"
+              value="0"
+              placeholder="0"
+              class="hmi-numeric w-full h-14 px-4 rounded-xl font-mono font-extrabold text-xl bg-amber-50 dark:bg-amber-950/35 border-2 border-amber-400 dark:border-amber-500/80 text-slate-950 dark:text-amber-100 focus:outline-none focus:ring-4 focus:ring-amber-500/25 transition"
+            />
+          </div>
+
+          <div>
+            <div class="flex items-baseline justify-between gap-1 mb-1.5">
+              <label for="ciInput" class="text-xs font-extrabold uppercase tracking-wide text-slate-700 dark:text-slate-200">
+                Caudal Inicial
+              </label>
+              <span class="text-[11px] font-mono font-bold text-slate-500 dark:text-slate-400">m³/h</span>
+            </div>
+            <input
+              id="ciInput"
+              type="text"
+              inputmode="decimal"
+              value="0"
+              placeholder="0"
+              class="hmi-numeric w-full h-14 px-4 rounded-xl font-mono font-extrabold text-xl bg-amber-50 dark:bg-amber-950/35 border-2 border-amber-400 dark:border-amber-500/80 text-slate-950 dark:text-amber-100 focus:outline-none focus:ring-4 focus:ring-amber-500/25 transition"
+            />
+          </div>
+        </div>
+      </section>
+
+      <!-- Objetivo de Cambio -->
+      <section class="bg-white dark:bg-slate-900 rounded-2xl border-2 border-slate-300 dark:border-slate-800 p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2.5">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-lg bg-sky-500 text-slate-950 font-mono font-black text-sm flex items-center justify-center">2</span>
+            <h2 class="text-sm sm:text-base font-black uppercase tracking-wide text-slate-900 dark:text-white">
+              Objetivo de Cambio
+            </h2>
+          </div>
+          <span class="text-[11px] font-bold uppercase px-2 py-0.5 rounded-md bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300 border border-sky-300 dark:border-sky-800">
+            Consigna
+          </span>
+        </div>
+
+        <!-- Gramaje Final (g/m²) con cápsulas MÍN (-5%) y MÁX (+5%) -->
+        <div>
+          <div class="flex items-baseline justify-between gap-2 mb-1.5">
+            <label for="gfInput" class="text-xs sm:text-sm font-extrabold uppercase tracking-wide text-slate-700 dark:text-slate-200">
+              Gramaje Final
+            </label>
+            <span class="text-xs font-mono font-bold text-slate-500 dark:text-slate-400">g/m²</span>
+          </div>
+          <input
+            id="gfInput"
+            type="text"
+            inputmode="decimal"
+            value="0"
+            placeholder="0"
+            class="hmi-numeric w-full h-14 px-4 rounded-xl font-mono font-extrabold text-2xl bg-amber-50 dark:bg-amber-950/35 border-2 border-amber-400 dark:border-amber-500/80 text-slate-950 dark:text-amber-100 focus:outline-none focus:ring-4 focus:ring-amber-500/25 transition"
+          />
+          <div class="grid grid-cols-2 gap-2 mt-2">
+            <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/70">
+              <span class="text-[11px] font-extrabold uppercase text-sky-700 dark:text-sky-300">MÍN (-5%)</span>
+              <span id="gfMinBadge" class="hmi-numeric font-mono font-extrabold text-sm text-sky-900 dark:text-sky-200">-</span>
+            </div>
+            <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70">
+              <span class="text-[11px] font-extrabold uppercase text-rose-700 dark:text-rose-300">MÁX (+5%)</span>
+              <span id="gfMaxBadge" class="hmi-numeric font-mono font-extrabold text-sm text-rose-900 dark:text-rose-200">-</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Resultados y Ajuste -->
+      <section class="bg-white dark:bg-slate-900 rounded-2xl border-2 border-slate-300 dark:border-slate-800 p-4 shadow-sm space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2.5">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-lg bg-emerald-500 text-slate-950 font-mono font-black text-sm flex items-center justify-center">3</span>
+            <h2 class="text-sm sm:text-base font-black uppercase tracking-wide text-slate-900 dark:text-white">
+              Resultados y Ajuste
+            </h2>
+          </div>
+          <span class="text-[11px] font-bold uppercase px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+            Cálculo
+          </span>
+        </div>
+
+        <!-- Velocidad Final Teórica con botón 'Copiar a corregida' -->
+        <div class="p-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800/90 border-2 border-slate-200 dark:border-slate-700">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <span class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Velocidad Final Teórica
+              </span>
+              <span class="text-[11px] font-mono text-slate-400 dark:text-slate-500">
+                (GI × VI) / GF
+              </span>
+            </div>
+            <div class="text-right">
+              <span id="velTeoricaVal" class="hmi-numeric font-mono font-black text-2xl sm:text-3xl text-slate-900 dark:text-white">
+                0.0
+              </span>
+              <span class="text-xs font-mono font-bold text-slate-500 dark:text-slate-400 ml-1">m/min</span>
+            </div>
+          </div>
+
+          <button
+            id="copyVelTeoricaBtn"
+            type="button"
+            class="mt-3 w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-amber-500 dark:hover:bg-amber-400 text-white dark:text-slate-950 font-extrabold text-xs uppercase tracking-wider shadow active:scale-[0.98] transition flex items-center justify-center gap-2"
+          >
+            <span>⬇</span>
+            <span>Copiar a corregida</span>
+          </button>
+        </div>
+
+        <!-- Velocidad Final Corregida (m/min) -->
+        <div>
+          <div class="flex items-baseline justify-between gap-2 mb-1.5">
+            <label for="vcInput" class="text-xs sm:text-sm font-extrabold uppercase tracking-wide text-slate-700 dark:text-slate-200">
+              Velocidad Final Corregida
+            </label>
+            <span class="text-xs font-mono font-bold text-slate-500 dark:text-slate-400">m/min</span>
+          </div>
+          <input
+            id="vcInput"
+            type="text"
+            inputmode="decimal"
+            value="0"
+            placeholder="0"
+            class="hmi-numeric w-full h-14 px-4 rounded-xl font-mono font-extrabold text-2xl bg-amber-50 dark:bg-amber-950/35 border-2 border-amber-400 dark:border-amber-500/80 text-slate-950 dark:text-amber-100 focus:outline-none focus:ring-4 focus:ring-amber-500/25 transition"
+          />
+        </div>
+
+        <!-- Tarjeta verde destacada CAUDAL FINAL con badge de variación porcentual -->
+        <div class="p-4 rounded-2xl bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950 border-2 border-emerald-700 dark:border-emerald-300 shadow-lg">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <span class="text-xs font-black uppercase tracking-widest opacity-95">
+              CAUDAL FINAL
+            </span>
+            <span
+              id="caudalVarBadge"
+              class="hidden hmi-numeric px-2.5 py-1 rounded-lg bg-white/20 dark:bg-slate-950/20 font-mono font-black text-xs"
+            >
+              0.0%
+            </span>
+          </div>
+
+          <div class="flex items-baseline justify-between gap-2 mt-1">
+            <span class="text-[11px] font-mono font-bold opacity-85">
+              (GF × VC / GI / VI) × CI
+            </span>
+            <div class="text-right">
+              <span id="caudalFinalVal" class="hmi-numeric font-mono font-black text-3xl sm:text-4xl tracking-tight">
+                0.0
+              </span>
+              <span class="text-sm font-mono font-extrabold ml-1 opacity-90">m³/h</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Botón inferior 'Limpiar / Nuevo Cambio' -->
+      <button
+        id="clearCambioBtn"
+        type="button"
+        class="w-full min-h-[52px] px-4 py-3 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-black text-sm uppercase tracking-wider shadow-md active:scale-[0.98] transition flex items-center justify-center gap-2"
+      >
+        <span>↺</span>
+        <span>Limpiar / Nuevo Cambio</span>
+      </button>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- 2. PESTAÑA 2 — TOLERANCIAS (±5%)                                      -->
+    <!-- ===================================================================== -->
+    <section id="panel-tolerancias" class="main-tab-panel hidden px-3 pt-4 space-y-4">
+
+      <!-- Consulta rápida de tolerancia (±5%) -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border-2 border-slate-300 dark:border-slate-800 p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
+          <h2 class="text-sm sm:text-base font-black uppercase tracking-wide text-slate-900 dark:text-white">
+            Consulta Rápida de Tolerancia
+          </h2>
+          <span class="text-xs font-mono font-bold text-slate-500 dark:text-slate-400">±5%</span>
+        </div>
+
+        <div>
+          <label for="tolQuickInput" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 dark:text-slate-200 mb-1.5">
+            Gramaje a consultar (g/m²)
+          </label>
+          <input
+            id="tolQuickInput"
+            type="text"
+            inputmode="decimal"
+            value="0"
+            placeholder="Ej. 330"
+            class="hmi-numeric w-full h-14 px-4 rounded-xl font-mono font-extrabold text-2xl bg-amber-50 dark:bg-amber-950/35 border-2 border-amber-400 dark:border-amber-500/80 text-slate-950 dark:text-amber-100 focus:outline-none focus:ring-4 focus:ring-amber-500/25 transition"
+          />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="p-3 rounded-xl bg-sky-50 dark:bg-sky-950/40 border-2 border-sky-200 dark:border-sky-800/70 text-center">
+            <span class="block text-[11px] font-black uppercase text-sky-700 dark:text-sky-300">Mínimo (-5%)</span>
+            <span id="tolQuickMin" class="hmi-numeric block font-mono font-black text-2xl text-sky-950 dark:text-sky-200 mt-0.5">0.0</span>
+          </div>
+          <div class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border-2 border-rose-200 dark:border-rose-800/70 text-center">
+            <span class="block text-[11px] font-black uppercase text-rose-700 dark:text-rose-300">Máximo (+5%)</span>
+            <span id="tolQuickMax" class="hmi-numeric block font-mono font-black text-2xl text-rose-950 dark:text-rose-200 mt-0.5">0.0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Gramajes Habituales -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border-2 border-slate-300 dark:border-slate-800 p-4 shadow-sm space-y-3.5">
+        <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2.5">
+          <div>
+            <h2 class="text-sm sm:text-base font-black uppercase tracking-wide text-slate-900 dark:text-white">
+              Gramajes Habituales
+            </h2>
+            <p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              Toca un gramaje para cargarlo como Gramaje Final en Cambio M3
+            </p>
+          </div>
+          <span id="habitualesCountBadge" class="hmi-numeric text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+            0
+          </span>
+        </div>
+
+        <!-- Formulario para añadir nuevos gramajes habituales -->
+        <form id="addHabitualForm" class="flex items-stretch gap-2">
+          <div class="flex-1 min-w-0">
+            <label for="nuevoGramajeInput" class="sr-only">Nuevo gramaje</label>
+            <input
+              id="nuevoGramajeInput"
+              type="text"
+              inputmode="decimal"
+              placeholder="Nuevo gramaje (g/m²)"
+              class="hmi-numeric w-full h-12 px-3.5 rounded-xl font-mono font-extrabold text-lg bg-amber-50 dark:bg-amber-950/35 border-2 border-amber-400 dark:border-amber-500/80 text-slate-950 dark:text-amber-100 focus:outline-none focus:ring-4 focus:ring-amber-500/25 transition"
+            />
+          </div>
+          <button
+            type="submit"
+            class="min-h-[48px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm uppercase tracking-wide shadow active:scale-95 transition shrink-0 flex items-center justify-center gap-1"
+          >
+            <span>+ Añadir</span>
+          </button>
+        </form>
+
+        <!-- Lista de gramajes habituales: Gramaje, -5%, +5% y Quitar -->
+        <div class="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+          <div class="grid grid-cols-12 bg-slate-100 dark:bg-slate-800/90 px-3 py-2 text-[11px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
+            <span class="col-span-4">Gramaje</span>
+            <span class="col-span-3 text-center text-sky-700 dark:text-sky-400">-5%</span>
+            <span class="col-span-3 text-center text-rose-700 dark:text-rose-400">+5%</span>
+            <span class="col-span-2 text-right">Quitar</span>
+          </div>
+          <div id="habitualesListContainer" class="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900">
+            <!-- Filas generadas dinámicamente por JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 3. PESTAÑA 3 — MEDIDAS POPE                                           -->
+    <!-- ===================================================================== -->
+    <section id="panel-pope" class="main-tab-panel hidden px-3 pt-4 space-y-4">
+
+      <!-- Tabla superior de referencia por mandril -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border-2 border-slate-300 dark:border-slate-800 p-4 shadow-sm space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2.5">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-lg bg-sky-500 text-slate-950 font-mono font-black text-sm flex items-center justify-center">1</span>
+            <div>
+              <h2 id="popeTableTitle" class="text-sm sm:text-base font-black uppercase tracking-wide text-slate-900 dark:text-white">
+                Tabla Mandril 76
+              </h2>
+              <p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                Sacadas fijas (solo lectura) · Toca 1–5 o Ø para sincronizar abajo
+              </p>
+            </div>
+          </div>
+          <span id="popeDiametersCountBadge" class="hmi-numeric text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+            0 diámetros
+          </span>
+        </div>
+
+        <!-- Pestañas táctiles para '76', '100', '150', '250' y '300' -->
+        <nav id="popeMandrilTabsBar" class="grid grid-cols-5 gap-1.5" role="tablist" aria-label="Mandriles de referencia">
+          <button type="button" role="tab" aria-selected="true" data-pope-mandril="76" class="pope-mandril-tab-btn min-h-[48px] px-1 py-2 rounded-xl text-[11px] sm:text-xs font-black tracking-tight flex items-center justify-center text-center transition active:scale-[0.98]">Mandril 76</button>
+          <button type="button" role="tab" aria-selected="false" data-pope-mandril="100" class="pope-mandril-tab-btn min-h-[48px] px-1 py-2 rounded-xl text-[11px] sm:text-xs font-black tracking-tight flex items-center justify-center text-center transition active:scale-[0.98]">Mandril 100</button>
+          <button type="button" role="tab" aria-selected="false" data-pope-mandril="150" class="pope-mandril-tab-btn min-h-[48px] px-1 py-2 rounded-xl text-[11px] sm:text-xs font-black tracking-tight flex items-center justify-center text-center transition active:scale-[0.98]">Mandril 150</button>
+          <button type="button" role="tab" aria-selected="false" data-pope-mandril="250" class="pope-mandril-tab-btn min-h-[48px] px-1 py-2 rounded-xl text-[11px] sm:text-xs font-black tracking-tight flex items-center justify-center text-center transition active:scale-[0.98]">Mandril 250</button>
+          <button type="button" role="tab" aria-selected="false" data-pope-mandril="300" class="pope-mandril-tab-btn min-h-[48px] px-1 py-2 rounded-xl text-[11px] sm:text-xs font-black tracking-tight flex items-center justify-center text-center transition active:scale-[0.98]">Mandril 300</button>
+        </nav>
+
+        <!-- Formulario superior para añadir nuevos diámetros bobina -->
+        <form id="popeAddDiameterForm" class="flex items-stretch gap-2">
+          <div class="flex-1 min-w-0">
+            <label for="popeNewDiameterInput" class="sr-only">Nuevo diámetro bobina</label>
+            <input
+              id="popeNewDiameterInput"
+              type="text"
+              inputmode="decimal"
+              placeholder="Nuevo diámetro (ej. 1700)"
+              class="hmi-numeric w-full h-12 px-3.5 rounded-xl font-mono font-extrabold text-base sm:text-lg bg-amber-50 dark:bg-amber-950/35 border-2 border-amber-400 dark:border-amber-500/80 text-slate-950 dark:text-amber-100 focus:outline-none focus:ring-4 focus:ring-amber-500/25 transition"
+            />
+          </div>
+          <button
+            type="submit"
+            class="min-h-[48px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs sm:text-sm uppercase tracking-wide shadow active:scale-95 transition shrink-0 flex items-center justify-center gap-1"
+          >
+            <span>+ Diámetro</span>
+          </button>
+        </form>
+
+        <!-- Tabla de referencia con sacadas estrictamente fijas y de solo lectura -->
+        <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+          <table class="w-full border-collapse text-left">
+            <thead>
+              <tr class="bg-slate-100 dark:bg-slate-800/90 text-[11px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
+                <th class="py-2.5 px-2.5">Ø</th>
+                <th class="py-2.5 px-1 text-center font-mono">1</th>
+                <th class="py-2.5 px-1 text-center font-mono">2</th>
+                <th class="py-2.5 px-1 text-center font-mono">3</th>
+                <th class="py-2.5 px-1 text-center font-mono">4</th>
+                <th class="py-2.5 px-1 text-center font-mono">5</th>
+                <th class="py-2.5 px-2 text-center">Quitar</th>
+              </tr>
+            </thead>
+            <tbody id="popeTableBody" class="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900">
+              <!-- Filas generadas dinámicamente por JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Sección inferior de Cálculo Automático (iniciada a '0' en diámetro de bobina) -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border-2 border-slate-300 dark:border-slate-800 p-4 shadow-sm space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2.5">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-lg bg-amber-500 text-slate-950 font-mono font-black text-sm flex items-center justify-center">2</span>
+            <h2 class="text-sm sm:text-base font-black uppercase tracking-wide text-slate-900 dark:text-white">
+              Cálculo Automático
+            </h2>
+          </div>
+          <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+            MÁX. 99.0 CM
+          </span>
+        </div>
+
+        <!-- Selector táctil de mandril ('76', '100', '150', '250', '300', 'Otro...') -->
+        <div>
+          <span class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 dark:text-slate-200 mb-1.5">
+            Mandril (mm)
+          </span>
+          <div id="popeCalcMandrilGroup" class="grid grid-cols-6 gap-1.5" role="group" aria-label="Mandril de cálculo automático">
+            <button type="button" data-pope-calc-mandril="76" class="pope-calc-mandril-btn min-h-[48px] rounded-xl font-mono font-black text-xs sm:text-sm transition active:scale-95">76</button>
+            <button type="button" data-pope-calc-mandril="100" class="pope-calc-mandril-btn min-h-[48px] rounded-xl font-mono font-black text-xs sm:text-sm transition active:scale-95">100</button>
+            <button type="button" data-pope-calc-mandril="150" class="pope-calc-mandril-btn min-h-[48px] rounded-xl font-mono font-black text-xs sm:text-sm transition active:scale-95">150</button>
+            <button type="button" data-pope-calc-mandril="250" class="pope-calc-mandril-btn min-h-[48px] rounded-xl font-mono font-black text-xs sm:text-sm transition active:scale-95">250</button>
+            <button type="button" data-pope-calc-mandril="300" class="pope-calc-mandril-btn min-h-[48px] rounded-xl font-mono font-black text-xs sm:text-sm transition active:scale-95">300</button>
+            <button type="button" data-pope-calc-mandril="otro" class="pope-calc-mandril-btn min-h-[48px] rounded-xl font-sans font-black text-[11px] sm:text-xs transition active:scale-95">Otro...</button>
+          </div>
+
+          <!-- Input libre para mandril personalizado -->
+          <div id="popeCustomMandrilWrapper" class="hidden mt-2.5">
+            <label for="popeCustomMandrilInput" class="block text-[11px] font-extrabold uppercase tracking-wide text-amber-700 dark:text-amber-300 mb-1">
+              Diámetro Mandril Personalizado (mm)
+            </label>
+            <input
+              id="popeCustomMandrilInput"
+              type="text"
+              inputmode="decimal"
+              value="200"
+              placeholder="Ej. 200"
+              class="hmi-numeric w-full h-13 px-4 rounded-xl font-mono font-extrabold text-xl bg-amber-50 dark:bg-amber-950/35 border-2 border-amber-400 dark:border-amber-500/80 text-slate-950 dark:text-amber-100 focus:outline-none focus:ring-4 focus:ring-amber-500/25 transition"
+            />
+          </div>
+        </div>
+
+        <!-- Entrada numérica de Diámetro Bobina (mm), iniciada a '0' -->
+        <div>
+          <div class="flex items-baseline justify-between gap-2 mb-1.5">
+            <label for="popeCalcDiameterInput" class="text-xs font-extrabold uppercase tracking-wide text-slate-700 dark:text-slate-200">
+              Diámetro Bobina (mm)
+            </label>
+            <span class="text-[11px] font-mono font-bold text-slate-500 dark:text-slate-400">mm</span>
+          </div>
+          <input
+            id="popeCalcDiameterInput"
+            type="text"
+            inputmode="decimal"
+            value="0"
+            placeholder="0"
+            class="hmi-numeric w-full h-14 px-4 rounded-xl font-mono font-extrabold text-2xl bg-amber-50 dark:bg-amber-950/35 border-2 border-amber-400 dark:border-amber-500/80 text-slate-950 dark:text-amber-100 focus:outline-none focus:ring-4 focus:ring-amber-500/25 transition"
+          />
+        </div>
+
+        <!-- 5 Botones táctiles de Nº de Sacadas (1 a 5) -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-extrabold uppercase tracking-wide text-slate-700 dark:text-slate-200">
+              Nº de Sacadas
+            </span>
+            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              Toca de 1 a 5
+            </span>
+          </div>
+          <div id="popeSacadaButtonsGroup" class="grid grid-cols-5 gap-1.5" role="group" aria-label="Número de sacadas">
+            <button type="button" data-pope-sacada="0" class="pope-sacada-btn min-h-[52px] rounded-xl font-mono font-black text-base transition active:scale-95">1</button>
+            <button type="button" data-pope-sacada="1" class="pope-sacada-btn min-h-[52px] rounded-xl font-mono font-black text-base transition active:scale-95">2</button>
+            <button type="button" data-pope-sacada="2" class="pope-sacada-btn min-h-[52px] rounded-xl font-mono font-black text-base transition active:scale-95">3</button>
+            <button type="button" data-pope-sacada="3" class="pope-sacada-btn min-h-[52px] rounded-xl font-mono font-black text-base transition active:scale-95">4</button>
+            <button type="button" data-pope-sacada="4" class="pope-sacada-btn min-h-[52px] rounded-xl font-mono font-black text-base transition active:scale-95">5</button>
+          </div>
+        </div>
+
+        <!-- Tarjeta de resultado de cálculo automático -->
+        <div
+          id="popeCalcResultCard"
+          class="p-4 rounded-2xl bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-2 border-slate-300 dark:border-slate-700 shadow-lg space-y-2.5 transition-colors duration-200"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span
+              id="popeCalcSourceBadge"
+              class="text-[11px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg bg-slate-900/10 dark:bg-white/10"
+            >
+              INICIAL A 0
+            </span>
+            <span id="popeCalcSummaryMeta" class="text-[11px] font-mono font-extrabold opacity-90">
+              M76 · Ø 0 · 1 SACADA
+            </span>
+          </div>
+
+          <!-- Aviso rojo destacado cuando se supera el límite físico de 99.0 cm -->
+          <div id="popeCalcLimitWarningBox" class="hidden pt-1 space-y-1">
+            <p class="text-base sm:text-lg font-black uppercase tracking-tight leading-snug text-rose-800 dark:text-rose-200">
+              NO SE PUEDE ESE NÚMERO DE SACADAS
+            </p>
+            <p id="popeCalcLimitSubtext" class="text-xs sm:text-sm font-extrabold text-rose-700 dark:text-rose-300">
+              100.4 cm (Supera el límite máximo de 99.0 cm)
+            </p>
+            <p id="popeCalcMaxSacadasHint" class="text-xs font-mono font-bold text-rose-800/90 dark:text-rose-200/90">
+              Máximo permitido: 4 sacadas
+            </p>
+          </div>
+
+          <!-- Valor normal (<= 99.0 cm) o estado inicial a 0 -->
+          <div id="popeCalcNormalValueRow" class="flex items-baseline justify-between gap-2 pt-0.5">
+            <span class="text-xs font-extrabold uppercase opacity-85">Regleta Pope</span>
+            <div class="text-right">
+              <span id="popeCalcMainValue" class="hmi-numeric font-mono font-black text-3xl sm:text-4xl tracking-tight break-all">
+                0.0
+              </span>
+              <span id="popeCalcMainUnit" class="text-sm font-mono font-extrabold ml-1 opacity-90">cm</span>
+            </div>
+          </div>
+
+          <!-- Línea secundaria de referencia (fórmula y Ø rollo madre) -->
+          <div id="popeCalcFooterMetaRow" class="pt-2 border-t border-slate-300/80 dark:border-slate-700 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-mono font-bold opacity-95">
+            <span id="popeCalcFormulaRefLine">Introduce diámetro bobina &gt; 0</span>
+            <span id="popeCalcTotalRollLine">Ø Rollo Madre: 0 mm</span>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL DE CONFIRMACIÓN TÁCTIL PERSONALIZADO (SIN window.confirm)        -->
+  <!-- ======================================================================= -->
+  <div
+    id="confirmModal"
+    class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="confirmModalTitle"
+  >
+    <div class="w-full max-w-sm bg-white dark:bg-slate-900 rounded-2xl border-2 border-slate-300 dark:border-slate-700 p-5 shadow-2xl space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-11 h-11 rounded-xl bg-rose-100 dark:bg-rose-950/80 border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 font-black text-lg flex items-center justify-center shrink-0">
+          !
+        </div>
+        <div class="min-w-0">
+          <h3 id="confirmModalTitle" class="text-base font-black text-slate-900 dark:text-white leading-snug">
+            Confirmar acción
+          </h3>
+          <p id="confirmModalMessage" class="text-sm font-medium text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
+            ¿Deseas continuar?
+          </p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button
+          id="confirmCancelBtn"
+          type="button"
+          class="min-h-[48px] px-4 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-extrabold text-sm active:scale-95 transition"
+        >
+          Cancelar
+        </button>
+        <button
+          id="confirmAcceptBtn"
+          type="button"
+          class="min-h-[48px] px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-sm shadow active:scale-95 transition"
+        >
+          Confirmar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // -----------------------------------------------------------------------
+      // 1. PERSISTENCIA EN localStorage CON RESPALDO EN MEMORIA
+      // -----------------------------------------------------------------------
+      const memoryFallbackStore = new Map();
+
+      function readStorage(key) {
+        try {
+          if (window.localStorage) {
+            return window.localStorage.getItem(key);
+          }
+        } catch (err) {
+          // Respaldo en memoria si localStorage está bloqueado o no disponible
+        }
+        return memoryFallbackStore.has(key) ? memoryFallbackStore.get(key) : null;
+      }
+
+      function writeStorage(key, value) {
+        const strVal = String(value);
+        memoryFallbackStore.set(key, strVal);
+        try {
+          if (window.localStorage) {
+            window.localStorage.setItem(key, strVal);
+          }
+        } catch (err) {
+          // Ignorar errores de cuota o modo privado restrictivo
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // 2. UTILIDADES NUMÉRICAS Y DE FORMATO
+      // -----------------------------------------------------------------------
+      function parseNumberValue(raw) {
+        if (raw === null || raw === undefined) return 0;
+        const normalized = String(raw).trim().replace(',', '.');
+        if (!normalized || normalized === '.' || normalized === '-' || normalized === '+') {
+          return 0;
+        }
+        const n = Number(normalized);
+        return Number.isFinite(n) ? n : 0;
+      }
+
+      function fmt1(num) {
+        if (!Number.isFinite(num)) return '0.0';
+        return num.toFixed(1);
+      }
+
+      function escapeHtml(value) {
+        return String(value ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      // -----------------------------------------------------------------------
+      // 3. TOAST Y MODAL DE CONFIRMACIÓN TÁCTIL PERSONALIZADO
+      // -----------------------------------------------------------------------
+      let toastTimer = null;
+      function showToast(message, icon = '✓') {
+        const banner = document.getElementById('toastBanner');
+        const iconEl = document.getElementById('toastIcon');
+        const textEl = document.getElementById('toastText');
+        if (!banner || !iconEl || !textEl) return;
+
+        iconEl.textContent = icon;
+        textEl.textContent = message;
+        banner.classList.remove('opacity-0', '-translate-y-2');
+        banner.classList.add('opacity-100', 'translate-y-0');
+
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          banner.classList.remove('opacity-100', 'translate-y-0');
+          banner.classList.add('opacity-0', '-translate-y-2');
+        }, 2100);
+      }
+
+      const confirmModal = document.getElementById('confirmModal');
+      const confirmModalTitle = document.getElementById('confirmModalTitle');
+      const confirmModalMessage = document.getElementById('confirmModalMessage');
+      const confirmCancelBtn = document.getElementById('confirmCancelBtn');
+      const confirmAcceptBtn = document.getElementById('confirmAcceptBtn');
+      let pendingConfirmAction = null;
+
+      function openConfirm({ title, message, confirmLabel = 'Confirmar', onConfirm }) {
+        pendingConfirmAction = typeof onConfirm === 'function' ? onConfirm : null;
+        confirmModalTitle.textContent = title || 'Confirmar acción';
+        confirmModalMessage.textContent = message || '¿Deseas continuar?';
+        confirmAcceptBtn.textContent = confirmLabel;
+        confirmModal.classList.remove('hidden');
+        confirmModal.classList.add('flex');
+      }
+
+      function closeConfirm() {
+        confirmModal.classList.add('hidden');
+        confirmModal.classList.remove('flex');
+        pendingConfirmAction = null;
+      }
+
+      confirmCancelBtn.addEventListener('click', closeConfirm);
+      confirmAcceptBtn.addEventListener('click', () => {
+        const action = pendingConfirmAction;
+        closeConfirm();
+        if (action) action();
+      });
+      confirmModal.addEventListener('click', (e) => {
+        if (e.target === confirmModal) closeConfirm();
+      });
+
+      // -----------------------------------------------------------------------
+      // 4. TEMA CLARO Y OSCURO ('Modo Claro' / 'Modo Oscuro')
+      // -----------------------------------------------------------------------
+      const themeToggleBtn = document.getElementById('themeToggleBtn');
+      const themeIcon = document.getElementById('themeIcon');
+      const themeLabel = document.getElementById('themeLabel');
+
+      function applyTheme(isDark) {
+        const root = document.documentElement;
+        if (isDark) {
+          root.classList.add('dark');
+          themeIcon.textContent = '☀️';
+          themeLabel.textContent = 'Modo Claro';
+        } else {
+          root.classList.remove('dark');
+          themeIcon.textContent = '🌙';
+          themeLabel.textContent = 'Modo Oscuro';
+        }
+        writeStorage('m3_pope_hmi_dark_mode', isDark ? '1' : '0');
+      }
+
+      const savedTheme = readStorage('m3_pope_hmi_dark_mode');
+      applyTheme(savedTheme === null ? true : savedTheme === '1');
+
+      themeToggleBtn.addEventListener('click', () => {
+        applyTheme(!document.documentElement.classList.contains('dark'));
+      });
+
+      // -----------------------------------------------------------------------
+      // 5. NAVEGACIÓN ENTRE LAS 3 PESTAÑAS PRINCIPALES
+      // -----------------------------------------------------------------------
+      const mainTabButtons = Array.from(document.querySelectorAll('.main-tab-btn'));
+      const mainTabPanels = Array.from(document.querySelectorAll('.main-tab-panel'));
+      let currentMainTab = 'panel-cambio';
+
+      function activateMainTab(panelId) {
+        const exists = mainTabPanels.some((p) => p.id === panelId);
+        currentMainTab = exists ? panelId : 'panel-cambio';
+
+        mainTabPanels.forEach((panel) => {
+          panel.classList.toggle('hidden', panel.id !== currentMainTab);
+        });
+
+        mainTabButtons.forEach((btn) => {
+          const active = btn.getAttribute('data-main-tab') === currentMainTab;
+          btn.setAttribute('aria-selected', active ? 'true' : 'false');
+          if (active) {
+            btn.className = 'main-tab-btn min-h-[48px] px-1.5 py-2.5 rounded-xl text-xs sm:text-sm font-black tracking-tight flex items-center justify-center text-center transition active:scale-[0.98] bg-amber-500 text-slate-950 shadow';
+          } else {
+            btn.className = 'main-tab-btn min-h-[48px] px-1.5 py-2.5 rounded-xl text-xs sm:text-sm font-black tracking-tight flex items-center justify-center text-center transition active:scale-[0.98] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700';
+          }
+        });
+
+        if (currentMainTab === 'panel-tolerancias') {
+          renderHabituales();
+          updateQuickTolerance();
+        } else if (currentMainTab === 'panel-pope') {
+          renderPopeAll();
+        }
+
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      mainTabButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.getAttribute('data-main-tab');
+          if (target) activateMainTab(target);
+        });
+      });
+
+      // -----------------------------------------------------------------------
+      // 6. PESTAÑA 1 — CAMBIO M3 (PERSISTENCIA: m3_hmi_cambio_v1)
+      // -----------------------------------------------------------------------
+      const CAMBIO_STORAGE_KEY = 'm3_hmi_cambio_v1';
+
+      const giInput = document.getElementById('giInput');
+      const viInput = document.getElementById('viInput');
+      const ciInput = document.getElementById('ciInput');
+      const gfInput = document.getElementById('gfInput');
+      const vcInput = document.getElementById('vcInput');
+
+      const giMinBadge = document.getElementById('giMinBadge');
+      const giMaxBadge = document.getElementById('giMaxBadge');
+      const gfMinBadge = document.getElementById('gfMinBadge');
+      const gfMaxBadge = document.getElementById('gfMaxBadge');
+
+      const velTeoricaVal = document.getElementById('velTeoricaVal');
+      const copyVelTeoricaBtn = document.getElementById('copyVelTeoricaBtn');
+      const caudalFinalVal = document.getElementById('caudalFinalVal');
+      const caudalVarBadge = document.getElementById('caudalVarBadge');
+      const clearCambioBtn = document.getElementById('clearCambioBtn');
+
+      let latestVelTeorica = 0;
+
+      function saveCambioState() {
+        writeStorage(CAMBIO_STORAGE_KEY, JSON.stringify({
+          gi: giInput.value,
+          vi: viInput.value,
+          ci: ciInput.value,
+          gf: gfInput.value,
+          vc: vcInput.value
+        }));
+      }
+
+      function computeCambioM3() {
+        const gi = parseNumberValue(giInput.value);
+        const vi = parseNumberValue(viInput.value);
+        const ci = parseNumberValue(ciInput.value);
+        const gf = parseNumberValue(gfInput.value);
+        const vc = parseNumberValue(vcInput.value);
+
+        // Cápsulas de tolerancia ±5% del Gramaje Inicial
+        if (gi > 0) {
+          giMinBadge.textContent = fmt1(gi * 0.95);
+          giMaxBadge.textContent = fmt1(gi * 1.05);
+        } else {
+          giMinBadge.textContent = '-';
+          giMaxBadge.textContent = '-';
+        }
+
+        // Cápsulas de tolerancia ±5% del Gramaje Final
+        if (gf > 0) {
+          gfMinBadge.textContent = fmt1(gf * 0.95);
+          gfMaxBadge.textContent = fmt1(gf * 1.05);
+        } else {
+          gfMinBadge.textContent = '-';
+          gfMaxBadge.textContent = '-';
+        }
+
+        // Velocidad Final Teórica = (GI × VI) / GF
+        if (gf > 0) {
+          const vt = (gi * vi) / gf;
+          latestVelTeorica = Number.isFinite(vt) ? vt : 0;
+        } else {
+          latestVelTeorica = 0;
+        }
+        velTeoricaVal.textContent = fmt1(latestVelTeorica);
+
+        // CAUDAL FINAL = ((GF × VC) / GI / VI) × CI
+        let caudalFinal = 0;
+        if (gi !== 0 && vi !== 0) {
+          const cf = ((gf * vc) / gi / vi) * ci;
+          caudalFinal = Number.isFinite(cf) ? cf : 0;
+        }
+        caudalFinalVal.textContent = fmt1(caudalFinal);
+
+        // Badge de variación porcentual respecto al Caudal Inicial
+        if (ci > 0) {
+          const diffPct = ((caudalFinal - ci) / ci) * 100;
+          const safePct = Number.isFinite(diffPct) ? diffPct : 0;
+          const sign = safePct > 0 ? '+' : '';
+          caudalVarBadge.textContent = `${sign}${safePct.toFixed(1)}% vs inicial`;
+          caudalVarBadge.classList.remove('hidden');
+        } else {
+          caudalVarBadge.textContent = '';
+          caudalVarBadge.classList.add('hidden');
+        }
+
+        saveCambioState();
+      }
+
+      [giInput, viInput, ciInput, gfInput, vcInput].forEach((inputEl) => {
+        inputEl.addEventListener('input', computeCambioM3);
+        inputEl.addEventListener('focus', function () {
+          const el = this;
+          setTimeout(() => {
+            try {
+              el.select();
+            } catch (e) {}
+          }, 15);
+        });
+      });
+
+      copyVelTeoricaBtn.addEventListener('click', () => {
+        vcInput.value = fmt1(latestVelTeorica);
+        computeCambioM3();
+        showToast(`Velocidad corregida: ${fmt1(latestVelTeorica)} m/min`, '⬇');
+      });
+
+      clearCambioBtn.addEventListener('click', () => {
+        openConfirm({
+          title: 'Limpiar / Nuevo Cambio',
+          message: '¿Reiniciar Gramaje Inicial, Velocidad Inicial, Caudal Inicial, Gramaje Final y Velocidad Corregida a 0?',
+          confirmLabel: 'Sí, limpiar',
+          onConfirm: () => {
+            giInput.value = '0';
+            viInput.value = '0';
+            ciInput.value = '0';
+            gfInput.value = '0';
+            vcInput.value = '0';
+            computeCambioM3();
+            showToast('Cambio M3 reiniciado a 0', '↺');
+          }
+        });
+      });
+
+      function loadGramajeFinalIntoCambio(gramajeVal) {
+        const g = parseNumberValue(gramajeVal);
+        gfInput.value = String(g);
+        computeCambioM3();
+        activateMainTab('panel-cambio');
+        showToast(`Gramaje Final: ${fmt1(g)} g/m²`, '✓');
+      }
+
+      try {
+        const rawCambio = readStorage(CAMBIO_STORAGE_KEY);
+        if (rawCambio) {
+          const parsed = JSON.parse(rawCambio);
+          if (parsed && typeof parsed === 'object') {
+            giInput.value = parsed.gi ?? '0';
+            viInput.value = parsed.vi ?? '0';
+            ciInput.value = parsed.ci ?? '0';
+            gfInput.value = parsed.gf ?? '0';
+            vcInput.value = parsed.vc ?? '0';
+          }
+        }
+      } catch (e) {}
+
+      // -----------------------------------------------------------------------
+      // 7. PESTAÑA 2 — TOLERANCIAS (±5%) (PERSISTENCIA: m3_hmi_habituales_v1)
+      // -----------------------------------------------------------------------
+      const HABITUALES_STORAGE_KEY = 'm3_hmi_habituales_v1';
+      const DEFAULT_HABITUALES = [150, 200, 250, 300, 330, 350, 400, 450, 500];
+      let habitualesList = [];
+
+      const tolQuickInput = document.getElementById('tolQuickInput');
+      const tolQuickMin = document.getElementById('tolQuickMin');
+      const tolQuickMax = document.getElementById('tolQuickMax');
+      const addHabitualForm = document.getElementById('addHabitualForm');
+      const nuevoGramajeInput = document.getElementById('nuevoGramajeInput');
+      const habitualesListContainer = document.getElementById('habitualesListContainer');
+      const habitualesCountBadge = document.getElementById('habitualesCountBadge');
+
+      function loadHabituales() {
+        try {
+          const raw = readStorage(HABITUALES_STORAGE_KEY);
+          if (raw !== null) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              habitualesList = Array.from(new Set(
+                parsed
+                  .map((v) => parseNumberValue(v))
+                  .filter((v) => v > 0)
+              )).sort((a, b) => a - b);
+              return;
+            }
+          }
+        } catch (e) {}
+        habitualesList = [...DEFAULT_HABITUALES].sort((a, b) => a - b);
+      }
+
+      function saveHabituales() {
+        writeStorage(HABITUALES_STORAGE_KEY, JSON.stringify(habitualesList));
+      }
+
+      function updateQuickTolerance() {
+        const g = parseNumberValue(tolQuickInput.value);
+        tolQuickMin.textContent = fmt1(g * 0.95);
+        tolQuickMax.textContent = fmt1(g * 1.05);
+      }
+
+      tolQuickInput.addEventListener('input', updateQuickTolerance);
+      tolQuickInput.addEventListener('focus', function () {
+        const el = this;
+        setTimeout(() => {
+          try {
+            el.select();
+          } catch (e) {}
+        }, 15);
+      });
+
+      function renderHabituales() {
+        habitualesList.sort((a, b) => a - b);
+        habitualesCountBadge.textContent = String(habitualesList.length);
+        habitualesListContainer.innerHTML = '';
+
+        if (habitualesList.length === 0) {
+          const emptyDiv = document.createElement('div');
+          emptyDiv.className = 'p-6 text-center text-xs font-semibold text-slate-500 dark:text-slate-400';
+          emptyDiv.textContent = 'No hay gramajes habituales. Añade uno arriba.';
+          habitualesListContainer.appendChild(emptyDiv);
+          return;
+        }
+
+        habitualesList.forEach((gramaje) => {
+          const row = document.createElement('div');
+          row.className = 'grid grid-cols-12 items-center px-3 py-2 gap-1 hover:bg-amber-50/70 dark:hover:bg-amber-950/25 transition';
+
+          const selectBtn = document.createElement('button');
+          selectBtn.type = 'button';
+          selectBtn.className = 'col-span-10 grid grid-cols-10 items-center text-left min-h-[44px] py-1 rounded-lg active:bg-amber-100 dark:active:bg-amber-900/40 transition';
+          selectBtn.innerHTML = `
+            <span class="col-span-4 hmi-numeric font-mono font-black text-base text-slate-900 dark:text-white">
+              ${escapeHtml(gramaje)} <span class="text-[11px] font-sans font-bold text-slate-400">g/m²</span>
+            </span>
+            <span class="col-span-3 hmi-numeric font-mono font-bold text-xs sm:text-sm text-center text-sky-700 dark:text-sky-300">
+              ${fmt1(gramaje * 0.95)}
+            </span>
+            <span class="col-span-3 hmi-numeric font-mono font-bold text-xs sm:text-sm text-center text-rose-700 dark:text-rose-300">
+              ${fmt1(gramaje * 1.05)}
+            </span>
+          `;
+          selectBtn.addEventListener('click', () => {
+            loadGramajeFinalIntoCambio(gramaje);
+          });
+
+          const deleteBtn = document.createElement('button');
+          deleteBtn.type = 'button';
+          deleteBtn.setAttribute('aria-label', `Eliminar gramaje habitual ${gramaje}`);
+          deleteBtn.className = 'col-span-2 min-h-[44px] rounded-xl bg-rose-100 hover:bg-rose-200 dark:bg-rose-950/70 dark:hover:bg-rose-900/80 text-rose-600 dark:text-rose-400 border border-rose-300 dark:border-rose-800/70 font-black text-sm flex items-center justify-center active:scale-90 transition';
+          deleteBtn.textContent = '✕';
+          deleteBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openConfirm({
+              title: 'Eliminar gramaje habitual',
+              message: `¿Eliminar el gramaje habitual de ${gramaje} g/m²?`,
+              confirmLabel: 'Sí, eliminar',
+              onConfirm: () => {
+                habitualesList = habitualesList.filter((item) => item !== gramaje);
+                saveHabituales();
+                renderHabituales();
+                showToast(`Eliminado: ${gramaje} g/m²`, '🗑️');
+              }
+            });
+          });
+
+          row.appendChild(selectBtn);
+          row.appendChild(deleteBtn);
+          habitualesListContainer.appendChild(row);
+        });
+      }
+
+      addHabitualForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = parseNumberValue(nuevoGramajeInput.value);
+        if (val <= 0) {
+          showToast('Introduce un gramaje mayor que 0', '⚠️');
+          return;
+        }
+        const rounded = Math.round(val * 100) / 100;
+        if (habitualesList.includes(rounded)) {
+          showToast(`${rounded} g/m² ya está en la lista`, 'ℹ️');
+          nuevoGramajeInput.value = '';
+          return;
+        }
+        habitualesList.push(rounded);
+        habitualesList.sort((a, b) => a - b);
+        saveHabituales();
+        renderHabituales();
+        nuevoGramajeInput.value = '';
+        showToast(`Añadido: ${rounded} g/m²`, '✓');
+      });
+
+      // -----------------------------------------------------------------------
+      // 8. PESTAÑA 3 — MEDIDAS POPE
+      //    Claves: medidas_pope_completed_store_v1 y medidas_pope_last_diameter_v1
+      // -----------------------------------------------------------------------
+      const POPE_STORE_STORAGE_KEY = 'medidas_pope_completed_store_v1';
+      const POPE_LAST_DIAM_STORAGE_KEY = 'medidas_pope_last_diameter_v1';
+      const POPE_MANDRILS = ['76', '100', '150', '250', '300'];
+      const MAX_POPE_LIMIT = 99.0;
+
+      // Fórmula geométrica de conservación de área de papel:
+      // dTotal = sqrt(n * (b^2 - m^2) + m^2); medida = 0.049407 * dTotal - 10.159069
+      function computePopeFormulaGeometry(dMandril, dBobina, nSacadas) {
+        const m = Math.max(0, parseNumberValue(dMandril));
+        const b = Math.max(0, parseNumberValue(dBobina));
+        const n = Math.max(1, Number(nSacadas) || 1);
+        const inside = n * (b * b - m * m) + m * m;
+        const dTotal = Math.sqrt(Math.max(0, inside));
+        const rawMedida = 0.049407 * dTotal - 10.159069;
+        const medidaRounded = Number(rawMedida.toFixed(1));
+        return {
+          dTotal,
+          dTotalRounded: Math.round(dTotal),
+          medidaRounded,
+          medidaText: Number.isFinite(medidaRounded) ? medidaRounded.toFixed(1) : '0.0'
+        };
+      }
+
+      function computeAllFiveSacadasFormula(dMandril, dBobina) {
+        return [1, 2, 3, 4, 5].map((n) => computePopeFormulaGeometry(dMandril, dBobina, n).medidaRounded);
+      }
+
+      // Datos base de referencia por mandril (incluyendo '1,3,7' en M76 Ø1150 Sacada 4
+      // y valores de fórmula geométrica para Mandril 250 en diámetros 1100..1600)
+      const COMPLETED_POPE_DATA = {
+        '76': [
+          { diameter: 1000, values: [39.6, 59.8, 75.5, 88.7, 100.4] },
+          { diameter: 1050, values: [40.0, 58.8, 79.8, 93.7, 105.6] },
+          { diameter: 1100, values: [44.5, 66.8, 84.1, 98.7, 111.1] },
+          { diameter: 1150, values: [46.9, 70.3, 89.4, '1,3,7', 116.7] },
+          { diameter: 1200, values: [49.4, 73.9, 92.7, 108.2, 122.2] },
+          { diameter: 1250, values: [51.9, 77.4, 97.0, 113.2, 127.7] },
+          { diameter: 1300, values: [54.3, 80.9, 101.4, 118.1, 133.3] },
+          { diameter: 1350, values: [56.0, 84.0, 105.2, 123.1, 138.8] },
+          { diameter: 1400, values: [59.3, 87.9, 109.5, 128.0, 144.3] },
+          { diameter: 1450, values: [62.0, 91.0, 113.8, 133.0, 149.9] },
+          { diameter: 1500, values: [64.0, 94.0, 118.1, 137.9, 155.4] },
+          { diameter: 1550, values: [67.0, 99.0, 122.4, 142.9, 160.9] },
+          { diameter: 1600, values: [68.9, 101.6, 126.7, 147.8, 166.4] },
+          { diameter: 1650, values: [71.4, 105.1, 130.9, 152.8, 172.0] }
+        ],
+        '100': [
+          { diameter: 1000, values: [39.4, 59.6, 75.2, 88.4, 100.1] },
+          { diameter: 1050, values: [41.9, 63.1, 79.6, 93.4, 105.4] },
+          { diameter: 1100, values: [44.4, 66.7, 83.9, 98.4, 111.0] },
+          { diameter: 1150, values: [46.8, 70.2, 88.2, 103.2, 116.5] },
+          { diameter: 1200, values: [49.3, 73.7, 92.5, 108.1, 122.0] },
+          { diameter: 1250, values: [51.8, 77.2, 97.5, 113.1, 127.6] },
+          { diameter: 1300, values: [54.2, 80.7, 101.0, 118.0, 133.1] },
+          { diameter: 1350, values: [57.0, 85.0, 105.2, 123.0, 138.7] },
+          { diameter: 1400, values: [59.2, 87.8, 109.4, 127.9, 144.2] },
+          { diameter: 1450, values: [61.5, 91.0, 113.7, 132.9, 149.7] },
+          { diameter: 1500, values: [64.1, 94.8, 118.0, 137.8, 155.3] },
+          { diameter: 1550, values: [66.4, 98.0, 122.3, 142.8, 160.8] },
+          { diameter: 1600, values: [68.9, 101.5, 126.6, 147.7, 166.3] },
+          { diameter: 1650, values: [71.4, 105.0, 130.9, 152.7, 171.9] }
+        ],
+        '150': [
+          { diameter: 1100, values: [44.2, 66.3, 83.4, 97.8, 110.5] },
+          { diameter: 1200, values: [49.1, 73.4, 92.0, 107.7, 121.6] },
+          { diameter: 1300, values: [54.1, 80.4, 100.6, 117.7, 132.7] },
+          { diameter: 1450, values: [61.5, 90.9, 113.5, 132.5, 149.3] },
+          { diameter: 1500, values: [64.0, 94.4, 117.8, 137.5, 154.9] }
+        ],
+        '250': [1100, 1200, 1300, 1400, 1500, 1600].map((d) => ({
+          diameter: d,
+          values: computeAllFiveSacadasFormula(250, d)
+        })),
+        '300': [
+          { diameter: 1200, values: [47.0, 70.0, 88.5, 105.6, 119.1] },
+          { diameter: 1300, values: [54.1, 79.5, 99.1, 115.7, 130.4] },
+          { diameter: 1400, values: [59.0, 86.5, 107.8, 125.8, 141.6] },
+          { diameter: 1550, values: [63.0, 96.0, 120.8, 140.8, 158.5] },
+          { diameter: 1620, values: [68.0, 99.0, 126.9, 147.8, 166.3] }
+        ]
+      };
+
+      function normalizePopeCellValue(raw) {
+        if (raw === null || raw === undefined) return null;
+        if (typeof raw === 'number') {
+          return Number.isFinite(raw) ? raw : null;
+        }
+        const trimmed = String(raw).trim();
+        if (!trimmed) return null;
+
+        const numCandidate = trimmed.replace(',', '.');
+        if (/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(numCandidate)) {
+          const parsed = Number(numCandidate);
+          if (Number.isFinite(parsed)) return parsed;
+        }
+        return trimmed;
+      }
+
+      function sanitizePopeStore(rawStore) {
+        const result = {};
+        POPE_MANDRILS.forEach((mKey) => {
+          const defaultRows = COMPLETED_POPE_DATA[mKey] || [];
+          const sourceRows = rawStore && Array.isArray(rawStore[mKey])
+            ? rawStore[mKey]
+            : defaultRows;
+
+          const normalizedRows = sourceRows
+            .map((row) => {
+              const diam = parseNumberValue(row && row.diameter);
+              if (diam <= 0) return null;
+              const defaultMatch = defaultRows.find((dr) => dr.diameter === diam);
+              const formulaDefaults = computeAllFiveSacadasFormula(Number(mKey), diam);
+              const rawVals = Array.isArray(row && row.values) ? row.values : [];
+
+              const vals = [0, 1, 2, 3, 4].map((idx) => {
+                const normalized = normalizePopeCellValue(rawVals[idx]);
+                if (normalized !== null) return normalized;
+                if (defaultMatch && defaultMatch.values[idx] !== null && defaultMatch.values[idx] !== undefined) {
+                  return normalizePopeCellValue(defaultMatch.values[idx]);
+                }
+                return formulaDefaults[idx];
+              });
+
+              return { diameter: diam, values: vals };
+            })
+            .filter(Boolean)
+            .sort((a, b) => a.diameter - b.diameter);
+
+          result[mKey] = normalizedRows;
+        });
+        return result;
+      }
+
+      let popeStore = sanitizePopeStore(null);
+      try {
+        const savedPope = readStorage(POPE_STORE_STORAGE_KEY);
+        if (savedPope) {
+          popeStore = sanitizePopeStore(JSON.parse(savedPope));
+        }
+      } catch (e) {
+        popeStore = sanitizePopeStore(null);
+      }
+
+      function savePopeStore() {
+        writeStorage(POPE_STORE_STORAGE_KEY, JSON.stringify(popeStore));
+      }
+
+      let activePopeTableMandril = '76';
+      let popeCalcMandrilMode = '76';
+      let activePopeSacadaIdx = 0;
+
+      // Referencias DOM de Medidas Pope
+      const popeMandrilTabsBar = document.getElementById('popeMandrilTabsBar');
+      const popeMandrilTabButtons = Array.from(document.querySelectorAll('.pope-mandril-tab-btn'));
+      const popeTableTitle = document.getElementById('popeTableTitle');
+      const popeDiametersCountBadge = document.getElementById('popeDiametersCountBadge');
+      const popeAddDiameterForm = document.getElementById('popeAddDiameterForm');
+      const popeNewDiameterInput = document.getElementById('popeNewDiameterInput');
+      const popeTableBody = document.getElementById('popeTableBody');
+
+      const popeCalcMandrilGroup = document.getElementById('popeCalcMandrilGroup');
+      const popeCalcMandrilButtons = Array.from(document.querySelectorAll('.pope-calc-mandril-btn'));
+      const popeCustomMandrilWrapper = document.getElementById('popeCustomMandrilWrapper');
+      const popeCustomMandrilInput = document.getElementById('popeCustomMandrilInput');
+      const popeCalcDiameterInput = document.getElementById('popeCalcDiameterInput');
+      const popeSacadaButtonsGroup = document.getElementById('popeSacadaButtonsGroup');
+      const popeSacadaButtons = Array.from(document.querySelectorAll('.pope-sacada-btn'));
+
+      const popeCalcResultCard = document.getElementById('popeCalcResultCard');
+      const popeCalcSourceBadge = document.getElementById('popeCalcSourceBadge');
+      const popeCalcSummaryMeta = document.getElementById('popeCalcSummaryMeta');
+      const popeCalcLimitWarningBox = document.getElementById('popeCalcLimitWarningBox');
+      const popeCalcLimitSubtext = document.getElementById('popeCalcLimitSubtext');
+      const popeCalcMaxSacadasHint = document.getElementById('popeCalcMaxSacadasHint');
+      const popeCalcNormalValueRow = document.getElementById('popeCalcNormalValueRow');
+      const popeCalcFooterMetaRow = document.getElementById('popeCalcFooterMetaRow');
+      const popeCalcMainValue = document.getElementById('popeCalcMainValue');
+      const popeCalcMainUnit = document.getElementById('popeCalcMainUnit');
+      const popeCalcFormulaRefLine = document.getElementById('popeCalcFormulaRefLine');
+      const popeCalcTotalRollLine = document.getElementById('popeCalcTotalRollLine');
+
+      // Cálculo Automático iniciado a '0' en diámetro de bobina
+      popeCalcDiameterInput.value = '0';
+      writeStorage(POPE_LAST_DIAM_STORAGE_KEY, 0);
+
+      function getCurrentPopeCalcMandrilDiameter() {
+        if (popeCalcMandrilMode === 'otro') {
+          return parseNumberValue(popeCustomMandrilInput.value);
+        }
+        return parseNumberValue(popeCalcMandrilMode);
+      }
+
+      function evaluatePopeMeasureForSacada(dMandril, dBobina, sIdx) {
+        const nSacadas = sIdx + 1;
+        let tableMatchValue = null;
+
+        const knownMandrilKey = POPE_MANDRILS.find((k) => Number(k) === dMandril);
+        if (knownMandrilKey) {
+          const rows = popeStore[knownMandrilKey] || [];
+          const exactRow = rows.find((r) => r.diameter === dBobina);
+          if (exactRow) {
+            const candidate = exactRow.values[sIdx];
+            if (candidate !== null && candidate !== undefined && candidate !== '') {
+              tableMatchValue = candidate;
+            }
+          }
+        }
+
+        const formula = computePopeFormulaGeometry(dMandril, dBobina, nSacadas);
+        const isNumericTable = typeof tableMatchValue === 'number' && Number.isFinite(tableMatchValue);
+        const effectiveNumeric = isNumericTable ? tableMatchValue : formula.medidaRounded;
+
+        return {
+          tableMatchValue,
+          isNumericTable,
+          dTotal: formula.dTotal,
+          dTotalRounded: formula.dTotalRounded,
+          medidaCalc: formula.medidaRounded,
+          medidaCalcText: formula.medidaText,
+          effectiveNumeric,
+          exceedsLimit: Number.isFinite(effectiveNumeric) && effectiveNumeric > MAX_POPE_LIMIT
+        };
+      }
+
+      function renderPopeMandrilTabs() {
+        popeMandrilTabButtons.forEach((btn) => {
+          const mVal = btn.getAttribute('data-pope-mandril');
+          const isActive = mVal === activePopeTableMandril;
+          btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+          if (isActive) {
+            btn.className = 'pope-mandril-tab-btn min-h-[48px] px-1 py-2 rounded-xl text-[11px] sm:text-xs font-black tracking-tight flex items-center justify-center text-center transition active:scale-[0.98] bg-amber-500 text-slate-950 shadow';
+          } else {
+            btn.className = 'pope-mandril-tab-btn min-h-[48px] px-1 py-2 rounded-xl text-[11px] sm:text-xs font-black tracking-tight flex items-center justify-center text-center transition active:scale-[0.98] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700';
+          }
+        });
+      }
+
+      function renderPopeTable() {
+        const rows = popeStore[activePopeTableMandril] || [];
+        const currentCalcDiameter = parseNumberValue(popeCalcDiameterInput.value);
+        const isSameMandrilAsCalc = currentCalcDiameter > 0 && Number(activePopeTableMandril) === getCurrentPopeCalcMandrilDiameter();
+
+        popeTableTitle.textContent = `Tabla Mandril ${activePopeTableMandril}`;
+        popeDiametersCountBadge.textContent = `${rows.length} ${rows.length === 1 ? 'diámetro' : 'diámetros'}`;
+        popeTableBody.innerHTML = '';
+
+        if (rows.length === 0) {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td colspan="7" class="py-8 px-4 text-center text-xs font-semibold text-slate-500 dark:text-slate-400">
+              No hay diámetros en Mandril ${activePopeTableMandril}. Añade uno arriba con "+ Diámetro".
+            </td>
+          `;
+          popeTableBody.appendChild(tr);
+          return;
+        }
+
+        rows.forEach((row) => {
+          const isCurrentRow = isSameMandrilAsCalc && row.diameter === currentCalcDiameter;
+          const tr = document.createElement('tr');
+          tr.className = isCurrentRow
+            ? 'bg-amber-50/80 dark:bg-amber-950/25'
+            : 'hover:bg-slate-50 dark:hover:bg-slate-800/40 transition';
+
+          // Columna Ø: carga mandril y diámetro en Cálculo Automático inferior
+          const tdDiam = document.createElement('td');
+          tdDiam.className = 'py-2 px-2 whitespace-nowrap';
+          const diamBtn = document.createElement('button');
+          diamBtn.type = 'button';
+          diamBtn.className = 'hmi-numeric min-h-[42px] px-2 rounded-lg font-mono font-black text-xs sm:text-sm text-slate-900 dark:text-white hover:bg-amber-200/70 dark:hover:bg-amber-900/40 transition flex items-center';
+          diamBtn.textContent = String(row.diameter);
+          diamBtn.addEventListener('click', () => {
+            popeCalcMandrilMode = activePopeTableMandril;
+            popeCalcDiameterInput.value = String(row.diameter);
+            writeStorage(POPE_LAST_DIAM_STORAGE_KEY, row.diameter);
+            renderPopeAll();
+            showToast(`Cargado M${activePopeTableMandril} · Ø ${row.diameter}`, '⚡');
+          });
+          tdDiam.appendChild(diamBtn);
+          tr.appendChild(tdDiam);
+
+          // Celdas de sacadas (1 a 5) estrictamente fijas y de solo lectura:
+          // nunca abren modal de edición ni permiten vaciarse; al tocarlas sincronizan y resaltan abajo
+          for (let sIdx = 0; sIdx < 5; sIdx++) {
+            const tdSacada = document.createElement('td');
+            tdSacada.className = 'py-1.5 px-1 text-center';
+
+            const fallbackFormulaVals = computeAllFiveSacadasFormula(Number(activePopeTableMandril), row.diameter);
+            const rawCellVal = row.values[sIdx];
+            const cellVal = (rawCellVal !== null && rawCellVal !== undefined && rawCellVal !== '')
+              ? rawCellVal
+              : fallbackFormulaVals[sIdx];
+
+            const isOverLimit = typeof cellVal === 'number' && Number.isFinite(cellVal) && cellVal > MAX_POPE_LIMIT;
+            const isHighlighted = isCurrentRow && sIdx === activePopeSacadaIdx;
+
+            const syncBtn = document.createElement('button');
+            syncBtn.type = 'button';
+            syncBtn.setAttribute('aria-readonly', 'true');
+            syncBtn.setAttribute('aria-label', `Sincronizar Mandril ${activePopeTableMandril}, Diámetro ${row.diameter}, Sacada ${sIdx + 1}`);
+
+            if (isOverLimit) {
+              syncBtn.className = isHighlighted
+                ? 'hmi-numeric w-full min-w-[54px] min-h-[46px] px-1 py-1 rounded-xl font-mono font-black text-xs bg-rose-600 text-white border-2 border-rose-800 dark:border-rose-300 shadow-xs active:scale-95 transition flex flex-col items-center justify-center leading-tight'
+                : 'hmi-numeric w-full min-w-[54px] min-h-[46px] px-1 py-1 rounded-xl font-mono font-black text-xs bg-rose-100 dark:bg-rose-950/75 text-rose-800 dark:text-rose-200 border-2 border-rose-400 dark:border-rose-700 hover:border-rose-500 active:scale-95 transition flex flex-col items-center justify-center leading-tight';
+              syncBtn.innerHTML = `<span>${Number(cellVal).toFixed(1)}</span><span class="text-[8px] font-sans font-black uppercase tracking-tighter mt-0.5 opacity-95">LÍMITE &gt;99</span>`;
+            } else if (isHighlighted) {
+              const labelText = typeof cellVal === 'number' ? cellVal.toFixed(1) : String(cellVal);
+              syncBtn.className = 'hmi-numeric w-full min-w-[46px] min-h-[44px] px-1.5 py-1 rounded-xl font-mono font-black text-xs sm:text-sm bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950 border-2 border-emerald-700 dark:border-emerald-300 shadow-xs active:scale-95 transition flex items-center justify-center';
+              syncBtn.textContent = labelText;
+            } else {
+              const labelText = typeof cellVal === 'number' ? cellVal.toFixed(1) : String(cellVal);
+              syncBtn.className = 'hmi-numeric w-full min-w-[46px] min-h-[44px] px-1.5 py-1 rounded-xl font-mono font-bold text-xs sm:text-sm bg-slate-100 dark:bg-slate-800/90 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 hover:border-amber-400 active:scale-95 transition flex items-center justify-center';
+              syncBtn.textContent = labelText;
+            }
+
+            syncBtn.addEventListener('click', () => {
+              popeCalcMandrilMode = activePopeTableMandril;
+              activePopeSacadaIdx = sIdx;
+              popeCalcDiameterInput.value = String(row.diameter);
+              writeStorage(POPE_LAST_DIAM_STORAGE_KEY, row.diameter);
+              computeAndRenderPopeCalculator();
+              renderPopeTable();
+            });
+
+            tdSacada.appendChild(syncBtn);
+            tr.appendChild(tdSacada);
+          }
+
+          // Columna Quitar con modal de confirmación personalizado
+          const tdDel = document.createElement('td');
+          tdDel.className = 'py-1.5 px-1.5 text-center';
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.setAttribute('aria-label', `Eliminar diámetro ${row.diameter} de Mandril ${activePopeTableMandril}`);
+          delBtn.className = 'min-h-[42px] min-w-[42px] rounded-xl bg-rose-100 hover:bg-rose-200 dark:bg-rose-950/70 dark:hover:bg-rose-900/80 text-rose-600 dark:text-rose-400 border border-rose-300 dark:border-rose-800/70 font-black text-xs flex items-center justify-center mx-auto active:scale-90 transition';
+          delBtn.textContent = '✕';
+          delBtn.addEventListener('click', () => {
+            openConfirm({
+              title: 'Eliminar diámetro bobina',
+              message: `¿Deseas eliminar el diámetro ${row.diameter} mm del Mandril ${activePopeTableMandril}?`,
+              confirmLabel: 'Sí, eliminar',
+              onConfirm: () => {
+                popeStore[activePopeTableMandril] = (popeStore[activePopeTableMandril] || []).filter(
+                  (item) => item.diameter !== row.diameter
+                );
+                savePopeStore();
+                renderPopeAll();
+                showToast(`Eliminado Ø ${row.diameter}`, '🗑️');
+              }
+            });
+          });
+          tdDel.appendChild(delBtn);
+          tr.appendChild(tdDel);
+
+          popeTableBody.appendChild(tr);
+        });
+      }
+
+      function renderPopeCalcControls() {
+        const dMandril = getCurrentPopeCalcMandrilDiameter();
+        const dBobina = parseNumberValue(popeCalcDiameterInput.value);
+        const canEvaluate = dMandril > 0 && dBobina > 0;
+
+        popeCalcMandrilButtons.forEach((btn) => {
+          const mode = btn.getAttribute('data-pope-calc-mandril');
+          const isSelected = mode === popeCalcMandrilMode;
+          if (isSelected) {
+            btn.className = 'pope-calc-mandril-btn min-h-[48px] rounded-xl font-mono font-black text-xs sm:text-sm transition active:scale-95 bg-amber-500 text-slate-950 border-2 border-amber-600 shadow';
+          } else {
+            btn.className = 'pope-calc-mandril-btn min-h-[48px] rounded-xl font-mono font-black text-xs sm:text-sm transition active:scale-95 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-2 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700';
+          }
+        });
+
+        popeCustomMandrilWrapper.classList.toggle('hidden', popeCalcMandrilMode !== 'otro');
+
+        popeSacadaButtons.forEach((btn) => {
+          const idx = Number(btn.getAttribute('data-pope-sacada'));
+          const isSelected = idx === activePopeSacadaIdx;
+          const evalInfo = canEvaluate ? evaluatePopeMeasureForSacada(dMandril, dBobina, idx) : { exceedsLimit: false };
+
+          if (evalInfo.exceedsLimit) {
+            if (isSelected) {
+              btn.className = 'pope-sacada-btn min-h-[52px] rounded-xl font-mono font-black text-base transition active:scale-95 bg-rose-600 text-white border-2 border-rose-800 dark:border-rose-300 shadow flex flex-col items-center justify-center leading-tight';
+            } else {
+              btn.className = 'pope-sacada-btn min-h-[52px] rounded-xl font-mono font-black text-base transition active:scale-95 bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-2 border-rose-400 dark:border-rose-700 hover:bg-rose-100 dark:hover:bg-rose-900/50 flex flex-col items-center justify-center leading-tight';
+            }
+            btn.innerHTML = `<span>${idx + 1}</span><span class="text-[9px] font-sans font-black uppercase leading-none mt-0.5 opacity-95">&gt;99</span>`;
+          } else {
+            if (isSelected) {
+              btn.className = 'pope-sacada-btn min-h-[52px] rounded-xl font-mono font-black text-base transition active:scale-95 bg-amber-500 text-slate-950 border-2 border-amber-600 shadow flex items-center justify-center';
+            } else {
+              btn.className = 'pope-sacada-btn min-h-[52px] rounded-xl font-mono font-black text-base transition active:scale-95 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-2 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center';
+            }
+            btn.textContent = String(idx + 1);
+          }
+        });
+      }
+
+      function computeAndRenderPopeCalculator() {
+        renderPopeCalcControls();
+
+        const dMandril = getCurrentPopeCalcMandrilDiameter();
+        const dBobina = parseNumberValue(popeCalcDiameterInput.value);
+        const nSacadas = activePopeSacadaIdx + 1;
+        const sacadaLabel = nSacadas === 1 ? '1 SACADA' : `${nSacadas} SACADAS`;
+
+        popeCalcSummaryMeta.textContent = `M${dMandril > 0 ? dMandril : '?'} · Ø ${dBobina > 0 ? dBobina : 0} · ${sacadaLabel}`;
+
+        if (dBobina <= 0 || dMandril <= 0) {
+          popeCalcResultCard.className = 'p-4 rounded-2xl bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-2 border-slate-300 dark:border-slate-700 shadow-lg space-y-2.5 transition-colors duration-200';
+          popeCalcSourceBadge.className = 'text-[11px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg bg-slate-900/10 dark:bg-white/10';
+          popeCalcSourceBadge.textContent = 'INICIAL A 0';
+          popeCalcLimitWarningBox.classList.add('hidden');
+          popeCalcNormalValueRow.classList.remove('hidden');
+          popeCalcMainValue.textContent = '0.0';
+          popeCalcMainUnit.classList.remove('hidden');
+          popeCalcFooterMetaRow.className = 'pt-2 border-t border-slate-300/80 dark:border-slate-700 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-mono font-bold opacity-95';
+          popeCalcFormulaRefLine.textContent = dBobina <= 0
+            ? 'Introduce diámetro bobina > 0'
+            : 'Introduce mandril > 0';
+          popeCalcTotalRollLine.textContent = 'Ø Rollo Madre: 0 mm';
+          return;
+        }
+
+        const evaluation = evaluatePopeMeasureForSacada(dMandril, dBobina, activePopeSacadaIdx);
+        const { tableMatchValue, isNumericTable, dTotalRounded, medidaCalcText, exceedsLimit } = evaluation;
+
+        if (exceedsLimit) {
+          let maxAllowedSacadas = 0;
+          for (let s = 0; s < 5; s++) {
+            const check = evaluatePopeMeasureForSacada(dMandril, dBobina, s);
+            if (!check.exceedsLimit) {
+              maxAllowedSacadas = s + 1;
+            }
+          }
+
+          const displayOffendingVal = isNumericTable
+            ? tableMatchValue.toFixed(1)
+            : medidaCalcText;
+
+          popeCalcResultCard.className = 'p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/85 text-rose-900 dark:text-rose-100 border-2 border-rose-500 dark:border-rose-500 shadow-lg space-y-2.5 transition-colors duration-200';
+          popeCalcSourceBadge.className = 'text-[11px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg bg-rose-600 text-white';
+          popeCalcSourceBadge.textContent = tableMatchValue !== null ? 'LÍMITE EXCEDIDO · TABLA' : 'LÍMITE EXCEDIDO · FÓRMULA';
+
+          popeCalcLimitSubtext.textContent = `${displayOffendingVal} cm (Supera el límite máximo de 99.0 cm)`;
+          if (maxAllowedSacadas > 0) {
+            popeCalcMaxSacadasHint.textContent = `Máximo permitido: ${maxAllowedSacadas} ${maxAllowedSacadas === 1 ? 'sacada' : 'sacadas'}`;
+          } else {
+            popeCalcMaxSacadasHint.textContent = 'Máximo permitido: 0 sacadas (supera 99.0 cm desde 1 sacada)';
+          }
+
+          popeCalcLimitWarningBox.classList.remove('hidden');
+          popeCalcNormalValueRow.classList.add('hidden');
+          popeCalcFooterMetaRow.className = 'pt-2 border-t border-rose-300 dark:border-rose-800/80 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-mono font-bold text-rose-800 dark:text-rose-200';
+          popeCalcFormulaRefLine.textContent = `Fórmula: ${medidaCalcText} cm`;
+          popeCalcTotalRollLine.textContent = `Ø Rollo Madre: ${dTotalRounded} mm`;
+          return;
+        }
+
+        popeCalcLimitWarningBox.classList.add('hidden');
+        popeCalcNormalValueRow.classList.remove('hidden');
+        popeCalcSourceBadge.className = 'text-[11px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg bg-slate-950/20 dark:bg-slate-950/20';
+        popeCalcFooterMetaRow.className = 'pt-2 border-t border-white/25 dark:border-slate-950/20 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-mono font-bold opacity-95';
+
+        if (tableMatchValue !== null) {
+          popeCalcResultCard.className = 'p-4 rounded-2xl bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950 border-2 border-emerald-700 dark:border-emerald-300 shadow-lg space-y-2.5 transition-colors duration-200';
+          popeCalcSourceBadge.textContent = isNumericTable ? 'DATO DE TABLA' : 'NOTA EN TABLA';
+
+          popeCalcMainValue.textContent = isNumericTable ? tableMatchValue.toFixed(1) : String(tableMatchValue);
+          if (isNumericTable) {
+            popeCalcMainUnit.classList.remove('hidden');
+          } else {
+            popeCalcMainUnit.classList.add('hidden');
+          }
+          popeCalcFormulaRefLine.textContent = `Fórmula: ${medidaCalcText} cm`;
+          popeCalcTotalRollLine.textContent = `Ø Rollo Madre: ${dTotalRounded} mm`;
+        } else {
+          popeCalcResultCard.className = 'p-4 rounded-2xl bg-sky-600 dark:bg-sky-500 text-white dark:text-slate-950 border-2 border-sky-700 dark:border-sky-300 shadow-lg space-y-2.5 transition-colors duration-200';
+          popeCalcSourceBadge.textContent = 'CALCULADO (FÓRMULA)';
+          popeCalcMainValue.textContent = medidaCalcText;
+          popeCalcMainUnit.classList.remove('hidden');
+          popeCalcFormulaRefLine.textContent = `Fórmula: ${medidaCalcText} cm`;
+          popeCalcTotalRollLine.textContent = `Ø Rollo Madre: ${dTotalRounded} mm`;
+        }
+      }
+
+      function renderPopeAll() {
+        renderPopeMandrilTabs();
+        renderPopeTable();
+        computeAndRenderPopeCalculator();
+      }
+
+      function selectPopeTableMandril(mVal) {
+        if (!POPE_MANDRILS.includes(mVal)) return;
+        activePopeTableMandril = mVal;
+        popeCalcMandrilMode = mVal;
+        renderPopeAll();
+      }
+
+      popeMandrilTabButtons.forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectPopeTableMandril(btn.getAttribute('data-pope-mandril'));
+        });
+      });
+
+      popeMandrilTabsBar.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pope-mandril]');
+        if (btn) {
+          selectPopeTableMandril(btn.getAttribute('data-pope-mandril'));
+        }
+      });
+
+      function handlePopeCalcMandrilSelect(mode) {
+        if (!mode) return;
+        popeCalcMandrilMode = mode;
+        if (POPE_MANDRILS.includes(mode)) {
+          activePopeTableMandril = mode;
+        }
+        renderPopeAll();
+        if (mode === 'otro') {
+          setTimeout(() => {
+            try {
+              popeCustomMandrilInput.focus();
+              popeCustomMandrilInput.select();
+            } catch (e) {}
+          }, 30);
+        }
+      }
+
+      popeCalcMandrilButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          handlePopeCalcMandrilSelect(btn.getAttribute('data-pope-calc-mandril'));
+        });
+      });
+
+      popeCalcMandrilGroup.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pope-calc-mandril]');
+        if (btn) {
+          handlePopeCalcMandrilSelect(btn.getAttribute('data-pope-calc-mandril'));
+        }
+      });
+
+      popeCustomMandrilInput.addEventListener('input', () => {
+        const val = parseNumberValue(popeCustomMandrilInput.value);
+        const matchingKey = POPE_MANDRILS.find((k) => Number(k) === val);
+        if (matchingKey) {
+          activePopeTableMandril = matchingKey;
+        }
+        renderPopeAll();
+      });
+
+      popeCalcDiameterInput.addEventListener('input', () => {
+        const dVal = parseNumberValue(popeCalcDiameterInput.value);
+        writeStorage(POPE_LAST_DIAM_STORAGE_KEY, dVal > 0 ? dVal : 0);
+        computeAndRenderPopeCalculator();
+        renderPopeTable();
+      });
+
+      [popeCalcDiameterInput, popeCustomMandrilInput, popeNewDiameterInput, nuevoGramajeInput].forEach((el) => {
+        el.addEventListener('focus', function () {
+          const target = this;
+          setTimeout(() => {
+            try {
+              target.select();
+            } catch (e) {}
+          }, 15);
+        });
+      });
+
+      function handlePopeSacadaSelect(rawIdx) {
+        const idx = Number(rawIdx);
+        if (Number.isInteger(idx) && idx >= 0 && idx <= 4) {
+          activePopeSacadaIdx = idx;
+          computeAndRenderPopeCalculator();
+          renderPopeTable();
+        }
+      }
+
+      popeSacadaButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          handlePopeSacadaSelect(btn.getAttribute('data-pope-sacada'));
+        });
+      });
+
+      popeSacadaButtonsGroup.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pope-sacada]');
+        if (btn) {
+          handlePopeSacadaSelect(btn.getAttribute('data-pope-sacada'));
+        }
+      });
+
+      popeAddDiameterForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const diam = parseNumberValue(popeNewDiameterInput.value);
+        if (diam <= 0) {
+          showToast('Introduce un diámetro mayor que 0', '⚠️');
+          return;
+        }
+
+        const rows = popeStore[activePopeTableMandril] || [];
+        if (rows.some((r) => r.diameter === diam)) {
+          popeCalcMandrilMode = activePopeTableMandril;
+          popeCalcDiameterInput.value = String(diam);
+          writeStorage(POPE_LAST_DIAM_STORAGE_KEY, diam);
+          popeNewDiameterInput.value = '';
+          renderPopeAll();
+          showToast(`El diámetro Ø ${diam} ya existe`, 'ℹ️');
+          return;
+        }
+
+        const autoValues = computeAllFiveSacadasFormula(Number(activePopeTableMandril), diam);
+        rows.push({
+          diameter: diam,
+          values: autoValues
+        });
+        rows.sort((a, b) => a.diameter - b.diameter);
+        popeStore[activePopeTableMandril] = rows;
+
+        popeCalcMandrilMode = activePopeTableMandril;
+        popeCalcDiameterInput.value = String(diam);
+        writeStorage(POPE_LAST_DIAM_STORAGE_KEY, diam);
+        savePopeStore();
+
+        popeNewDiameterInput.value = '';
+        renderPopeAll();
+        showToast(`Añadido Ø ${diam} a Mandril ${activePopeTableMandril}`, '✓');
+      });
+
+      // -----------------------------------------------------------------------
+      // 9. INICIALIZACIÓN GENERAL
+      // -----------------------------------------------------------------------
+      loadHabituales();
+      computeCambioM3();
+      updateQuickTolerance();
+      renderHabituales();
+      renderPopeAll();
+      activateMainTab('panel-cambio');
+    })();
+  </script>
+<script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('sw.js').catch(function () {});
+      });
+    }
+  </script>
+</body>
+</html>
